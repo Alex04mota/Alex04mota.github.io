@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GIAL</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="contenedor">
+    <!-- Encabezado y reloj -->
+    <div class="tarjeta">
+      <h1>GIAL</h1>
+      <p class="subtitulo">Gestión de Inventario y Acceso a Laboratorios</p>
+      <p id="estadoReloj">Sincronizando reloj...</p>
+      <button id="sincronizarReloj" type="button">Sincronizar reloj con este dispositivo</button>
+    </div>
+
+    <!-- Vista 1: Seleccionar clase -->
+    <div id="vista-clase" class="tarjeta oculto">
+      <h2>Seleccionar clase</h2>
+      <form id="formClase">
+        <select id="selectClase" name="clase" required>
+          <option value="" disabled selected>Cargando clases...</option>
+        </select>
+        <button type="submit">Continuar</button>
+      </form>
+    </div>
+
+    <!-- Vista 2: Esperando RFID -->
+    <div id="vista-rfid" class="tarjeta oculto">
+      <h2>Clase seleccionada</h2>
+      <h3 id="rfid-clase"></h3>
+      <div class="aviso">
+        <h2>Esperando tarjeta RFID</h2>
+        <p>Acerca tu tarjeta al lector RC522.</p>
+      </div>
+      <button type="button" class="boton gris" onclick="accionRuta('/cancelar')">Cancelar</button>
+    </div>
+
+    <!-- Vista 3: Esperando QR -->
+    <div id="vista-qr" class="tarjeta oculto">
+      <h2>RFID validado</h2>
+      <div class="ok">
+        <p>Alumno: <span id="qr-alumno"></span></p>
+        <p>Control: <span id="qr-control"></span></p>
+        <p>Clase: <span id="qr-clase"></span></p>
+      </div>
+      <h3>Escanea este código QR con el GM65</h3>
+      <div class="qr">
+        <img id="qr-imagen" src="" alt="Código QR de acceso">
+      </div>
+      <div class="aviso">
+        <p>El código vence en 60 segundos.</p>
+        <p>Solo puede utilizarse una vez.</p>
+        <p><b id="mensajeQR"></b></p>
+      </div>
+      <button type="button" class="boton gris" onclick="accionRuta('/cancelar')">Cancelar</button>
+    </div>
+
+    <!-- Vista 4: Acceso autorizado -->
+    <div id="vista-autorizado" class="tarjeta oculto">
+      <div class="ok">
+        <h2>ACCESO AUTORIZADO</h2>
+        <p>Alumno: <span id="aut-alumno"></span></p>
+        <p>Control: <span id="aut-control"></span></p>
+        <p>Clase: <span id="aut-clase"></span></p>
+        <h3>Acceso confirmado correctamente.</h3>
+      </div>
+      <p id="estadoPuerta">Puerta liberada temporalmente.</p>
+      <button type="button" class="boton" onclick="accionRuta('/reiniciar')">Finalizar sesión</button>
+    </div>
+
+    <!-- Vista 5: Acceso denegado -->
+    <div id="vista-denegado" class="tarjeta oculto">
+      <div class="error">
+        <h2>Acceso denegado</h2>
+        <p id="mensajeDenegado"></p>
+      </div>
+      <button type="button" class="boton" onclick="accionRuta('/cancelar')">Intentar nuevamente</button>
+    </div>
+
+    <div class="pie">GIAL - Sistema local de acceso</div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
