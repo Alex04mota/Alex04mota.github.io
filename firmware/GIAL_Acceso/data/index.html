@@ -8,19 +8,19 @@
 </head>
 <body>
   <div class="contenedor">
-    <!-- Barra superior: Modo Alumno / Modo Administrador -->
+    <!-- Encabezado y menú principal (Alumno / Administrador) -->
     <div class="tarjeta barra-superior">
       <div>
         <h1>GIAL</h1>
         <p class="subtitulo">Gestión de Inventario y Acceso a Laboratorios</p>
       </div>
       <div class="acciones-admin">
-        <button id="btnAbrirLoginAdmin" type="button" class="boton-pequeno">Panel Administrador</button>
+        <button id="btnAbrirLoginAdmin" type="button" class="boton-pequeno">Menú Administrador</button>
         <button id="btnCerrarAdmin" type="button" class="boton-pequeno gris oculto">Salir de Admin</button>
       </div>
     </div>
 
-    <!-- Login de Administrador -->
+    <!-- Formulario de inicio de sesión del Administrador -->
     <div id="panel-login-admin" class="tarjeta oculto">
       <h2>Acceso de Administrador</h2>
       <form id="formLoginAdmin">
@@ -29,16 +29,16 @@
         <label for="adminPassword">Contraseña</label>
         <input id="adminPassword" type="password" required autocomplete="current-password">
         <p id="errorAdmin" class="texto-error oculto"></p>
-        <button type="submit">Iniciar sesión</button>
+        <button type="submit">Entrar al panel</button>
         <button type="button" class="gris" id="btnCancelarLoginAdmin">Cancelar</button>
       </form>
     </div>
 
-    <!-- Vista Administrador: Préstamos, Salidas, Responsabilidades e Historial -->
+    <!-- Vista exclusiva del Administrador: préstamos, salidas, aperturas, responsabilidades e historial -->
     <div id="vista-admin" class="oculto">
       <div class="tarjeta">
         <h2>Panel de control del Administrador</h2>
-        <p>Usuario activo: <b>AdminLabMyF</b></p>
+        <p>Sesión iniciada como: <b>AdminLabMyF</b></p>
         <button type="button" id="btnRefrescarAdmin">Actualizar registros</button>
       </div>
 
@@ -48,8 +48,15 @@
           <table>
             <thead>
               <tr>
-                <th>ID</th><th>Alumno</th><th>Control</th><th>Material</th>
-                <th>Clase</th><th>Actividad</th><th>Estado</th><th>Plazo</th>
+                <th>ID</th>
+                <th>Alumno</th>
+                <th>Control</th>
+                <th>Material</th>
+                <th>Clase</th>
+                <th>Actividad</th>
+                <th>Estado</th>
+                <th>Plazo</th>
+                <th>Daño / Obs.</th>
               </tr>
             </thead>
             <tbody id="admin-prestamos"></tbody>
@@ -62,7 +69,13 @@
         <div class="tabla">
           <table>
             <thead>
-              <tr><th>Tipo</th><th>Alumno</th><th>Control</th><th>Clase</th><th>Detalle</th></tr>
+              <tr>
+                <th>Tipo</th>
+                <th>Alumno</th>
+                <th>Control</th>
+                <th>Clase</th>
+                <th>Detalle</th>
+              </tr>
             </thead>
             <tbody id="admin-salidas"></tbody>
           </table>
@@ -76,7 +89,7 @@
       </div>
     </div>
 
-    <!-- Vista Alumno -->
+    <!-- Vista del Alumno -->
     <div id="vista-alumno">
       <!-- Reloj DS3231 -->
       <div class="tarjeta">
@@ -84,7 +97,7 @@
         <button id="sincronizarReloj" type="button">Sincronizar reloj con este dispositivo</button>
       </div>
 
-      <!-- 1. Seleccionar clase -->
+      <!-- Paso 1: Seleccionar clase -->
       <div id="vista-clase" class="tarjeta oculto">
         <h2>Seleccionar clase</h2>
         <form id="formClase">
@@ -95,7 +108,7 @@
         </form>
       </div>
 
-      <!-- 2. Esperando RFID -->
+      <!-- Paso 2: Esperando RFID -->
       <div id="vista-rfid" class="tarjeta oculto">
         <h2>Clase seleccionada: <span id="rfid-clase"></span></h2>
         <div class="aviso">
@@ -105,7 +118,7 @@
         <button type="button" class="gris" onclick="accionRuta('/cancelar')">Cancelar</button>
       </div>
 
-      <!-- 3. Esperando QR -->
+      <!-- Paso 3: Esperando QR -->
       <div id="vista-qr" class="tarjeta oculto">
         <h2>RFID validado</h2>
         <div class="ok">
@@ -124,7 +137,7 @@
         <button type="button" class="gris" onclick="accionRuta('/cancelar')">Cancelar</button>
       </div>
 
-      <!-- 4. Acceso autorizado + Botón Abrir puerta + Préstamos del alumno -->
+      <!-- Paso 4: Acceso autorizado + Botón Abrir puerta + Apartado de Préstamos -->
       <div id="vista-autorizado" class="oculto">
         <div class="tarjeta">
           <div class="ok">
@@ -134,22 +147,28 @@
             <p>Clase: <b id="aut-clase"></b></p>
             <p id="estadoPuerta">Puerta bloqueada.</p>
           </div>
-          <button type="button" class="verde" id="btnAbrirPuerta">Abrir puerta (ej. ir al baño)</button>
+          <button type="button" class="verde" id="btnAbrirPuerta">Abrir puerta</button>
           <p id="mensajePuerta" class="aviso oculto"></p>
           <button type="button" class="gris" onclick="accionRuta('/reiniciar')">Finalizar sesión</button>
         </div>
 
         <div class="tarjeta">
-          <h2>Inventario y solicitud de préstamos</h2>
+          <h2>Préstamos y materiales disponibles</h2>
           <div id="lista-inventario"></div>
         </div>
 
         <div class="tarjeta">
-          <h2>Mis préstamos y devoluciones</h2>
+          <h2>Mis préstamos activos y devoluciones</h2>
           <div class="tabla">
             <table>
               <thead>
-                <tr><th>ID</th><th>Material</th><th>Actividad</th><th>Estado</th><th>Acción</th></tr>
+                <tr>
+                  <th>ID</th>
+                  <th>Material</th>
+                  <th>Actividad</th>
+                  <th>Estado</th>
+                  <th>Acción</th>
+                </tr>
               </thead>
               <tbody id="mis-prestamos"></tbody>
             </table>
@@ -157,7 +176,7 @@
         </div>
       </div>
 
-      <!-- 5. Acceso denegado -->
+      <!-- Paso 5: Acceso denegado -->
       <div id="vista-denegado" class="tarjeta oculto">
         <div class="error">
           <h2>Acceso denegado</h2>
