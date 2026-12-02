@@ -34,7 +34,7 @@
       </form>
     </div>
 
-    <!-- Vista exclusiva del Administrador: préstamos, salidas, aperturas, responsabilidades e historial -->
+    <!-- Vista exclusiva del Administrador -->
     <div id="vista-admin" class="oculto">
       <div class="tarjeta">
         <h2>Panel de control del Administrador</h2>
@@ -57,6 +57,7 @@
                 <th>Estado</th>
                 <th>Plazo</th>
                 <th>Daño / Obs.</th>
+                <th>Evidencias</th>
               </tr>
             </thead>
             <tbody id="admin-prestamos"></tbody>
@@ -83,7 +84,7 @@
       </div>
 
       <div class="tarjeta">
-        <h2>Responsabilidades e historial general</h2>
+        <h2>Responsivas e historial general</h2>
         <pre id="admin-responsabilidades" class="bloque-texto"></pre>
         <pre id="admin-historial" class="bloque-texto"></pre>
       </div>
@@ -137,7 +138,7 @@
         <button type="button" class="gris" onclick="accionRuta('/cancelar')">Cancelar</button>
       </div>
 
-      <!-- Paso 4: Acceso autorizado + Botón Abrir puerta + Apartado de Préstamos -->
+      <!-- Paso 4: Acceso autorizado + Botón Abrir puerta + Préstamos + Responsiva -->
       <div id="vista-autorizado" class="oculto">
         <div class="tarjeta">
           <div class="ok">
@@ -154,11 +155,13 @@
 
         <div class="tarjeta">
           <h2>Préstamos y materiales disponibles</h2>
+          <p>Selecciona el material, la actividad y sube una fotografía del estado actual del equipo antes de solicitarlo.</p>
           <div id="lista-inventario"></div>
         </div>
 
         <div class="tarjeta">
-          <h2>Mis préstamos activos y devoluciones</h2>
+          <h2>Mis préstamos y devoluciones</h2>
+          <p>Al devolver un material es obligatorio subir una foto. Si está dañado o incompleto, deberás llenar la responsiva con un plazo de reposición de 15 a 30 días.</p>
           <div class="tabla">
             <table>
               <thead>
@@ -167,12 +170,53 @@
                   <th>Material</th>
                   <th>Actividad</th>
                   <th>Estado</th>
-                  <th>Acción</th>
+                  <th>Devolución / Evidencia</th>
                 </tr>
               </thead>
               <tbody id="mis-prestamos"></tbody>
             </table>
           </div>
+        </div>
+
+        <!-- Formulario de Carta Responsiva al devolver material dañado -->
+        <div id="modal-responsiva" class="tarjeta oculto">
+          <div class="error">
+            <h2>Carta Responsiva por Material Dañado</h2>
+            <p>Completa tus datos y confirma tu compromiso de reponer o reparar el material dentro del plazo establecido (entre <b>15 y 30 días naturales</b> según el material).</p>
+          </div>
+          <form id="formResponsiva" onsubmit="return enviarDevolucionConResponsiva(event, this)">
+            <input type="hidden" id="resp-id" name="id">
+            <input type="hidden" id="resp-plazo" name="plazoDias">
+
+            <label for="resp-nombre">Nombre completo del alumno</label>
+            <input id="resp-nombre" name="nombreResponsiva" type="text" required>
+
+            <label for="resp-control">Número de control</label>
+            <input id="resp-control" name="controlResponsiva" type="text" required>
+
+            <label for="resp-material">Material dañado</label>
+            <input id="resp-material" name="materialResponsiva" type="text" readonly>
+
+            <label for="resp-plazo-texto">Plazo de reposición asignado (15 a 30 días)</label>
+            <input id="resp-plazo-texto" type="text" readonly>
+
+            <label for="resp-descripcion">Descripción detallada del daño o faltante (obligatoria)</label>
+            <textarea id="resp-descripcion" name="descripcion" rows="3" minlength="5" required placeholder="Describe qué pieza o función resultó dañada..."></textarea>
+
+            <label for="resp-foto">Fotografía de evidencia al devolver (obligatoria)</label>
+            <input id="resp-foto" name="foto" type="file" accept="image/*" capture="environment" required>
+
+            <div class="aviso">
+              <p id="texto-compromiso-responsiva"></p>
+              <label class="checkbox-inline">
+                <input id="resp-acepto" name="acepto" type="checkbox" value="si" required>
+                <span>Acepto la carta responsiva y me comprometo a devolver/reponer el material en el plazo indicado (15 a 30 días).</span>
+              </label>
+            </div>
+
+            <button type="submit" class="rojo">Firmar responsiva y registrar devolución dañada</button>
+            <button type="button" class="gris" onclick="cerrarResponsiva()">Cancelar</button>
+          </form>
         </div>
       </div>
 
