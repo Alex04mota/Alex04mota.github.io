@@ -1,6 +1,7 @@
 let tokenQRActual = "";
 let esAdmin = false;
 let credencialesAdmin = { usuario: "", password: "" };
+let estadoActualAlumno = null;
 
 const ACTIVIDADES_POR_HERRAMIENTA = {
   "PLC": [
@@ -25,6 +26,30 @@ const ACTIVIDADES_POR_HERRAMIENTA = {
     "Identificar componentes"
   ]
 };
+
+function calcularPlazoDias(herramienta) {
+  if (herramienta === "Cable de programacion") return 15;
+  if (herramienta === "Fuente de alimentacion") return 20;
+  return 30; // PLC o Multimetro (rango de 15 a 30 días)
+}
+
+async function comprimirFotoJPEG(archivo) {
+  const bmp = await createImageBitmap(archivo);
+  const maxLado = 900;
+  const escala = Math.min(1, maxLado / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bmp.width * escala));
+  canvas.height = Math.max(1, Math.round(bmp.height * escala));
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.65));
+  if (!blob) throw new Error("No se pudo comprimir la fotografía.");
+  if (blob.size > 180 * 1024) {
+    throw new Error("La fotografía supera el límite de 180 KB. Intenta con otra toma.");
+  }
+  return new File([blob], "evidencia.jpg", { type: "image/jpeg" });
+}
 
 async function sincronizarReloj() {
   const estado = document.getElementById("estadoReloj");
@@ -96,8 +121,12 @@ async function abrirPuertaAlumno() {
 function renderInventario(inventario) {
   const cont = document.getElementById("lista-inventario");
   if (!cont) return;
-  cont.innerHTML = "";
 
+  // Evita re-renderizar si el usuario ya seleccionó un archivo en un input
+  const inputActivo = cont.querySelector("input[type='file']");
+  if (inputActivo && inputActivo.files && inputActivo.files.length > 0) return;
+
+  cont.innerHTML = "";
   inventario.forEach((item) => {
     const div = document.createElement("div");
     div.className = "item";
@@ -109,11 +138,13 @@ function renderInventario(inventario) {
       <div class="cantidad">${item.cantidad} disponibles</div>
       ${
         item.cantidad > 0
-          ? `<form onsubmit="return solicitarPrestamo(event, this)">
+          ? `<form onsubmit="return solicitarPrestamoConFoto(event, this)">
                <input type="hidden" name="indice" value="${item.id}">
-               <label>Actividad</label>
+               <label>Actividad a realizar</label>
                <select name="actividad">${optionsHtml}</select>
-               <button type="submit" class="verde">Solicitar préstamo</button>
+               <label>Foto del material al solicitarlo (obligatoria)</label>
+               <input type="file" name="foto" accept="image/*" capture="environment" required>
+               <button type="submit" class="verde">Subir foto y solicitar préstamo</button>
              </form>`
           : `<p>Sin existencias disponibles.</p>`
       }
@@ -122,63 +153,130 @@ function renderInventario(inventario) {
   });
 }
 
-async function solicitarPrestamo(ev, form) {
+async function solicitarPrestamoConFoto(ev, form) {
   ev.preventDefault();
-  const params = new URLSearchParams(new FormData(form));
-  const r = await fetch("/prestar-material", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: params.toString()
-  });
-  const msg = await r.text();
-  if (!r.ok) {
-    alert(msg);
+  const fileInput = form.querySelector("input[type='file']");
+  if (!fileInput || !fileInput.files.length) {
+    alert("Debes tomar o seleccionar una fotografía del material.");
     return false;
   }
-  await actualizarEstado();
+
+  try {
+    const fotoComprimida = await comprimirFotoJPEG(fileInput.files[0]);
+    const fd = new FormData();
+    fd.append("indice", form.querySelector("[name='indice']").value);
+    fd.append("actividad", form.querySelector("[name='actividad']").value);
+    fd.append("foto", fotoComprimida, "evidencia.jpg");
+
+    const r = await fetch("/fotoPrestamo", { method: "POST", body: fd });
+    const msg = await r.text();
+    if (!r.ok) {
+      alert(msg);
+      return false;
+    }
+    form.reset();
+    await actualizarEstado();
+  } catch (err) {
+    alert(err.message);
+  }
   return false;
 }
 
-async function devolverMaterial(id) {
-  const condicion = prompt("Condición del material ('bueno' o 'danado'):", "bueno");
-  if (!condicion) return;
-  const condNormalizada = condicion.trim().toLowerCase();
-  let desc = "Material devuelto en buenas condiciones.";
+function abrirResponsiva(idPrestamo, herramienta) {
+  const plazo = calcularPlazoDias(herramienta);
+  document.getElementById("resp-id").value = String(idPrestamo);
+  document.getElementById("resp-plazo").value = String(plazo);
+  document.getElementById("resp-nombre").value = estadoActualAlumno?.alumno || "";
+  document.getElementById("resp-control").value = estadoActualAlumno?.control || "";
+  document.getElementById("resp-material").value = herramienta;
+  document.getElementById("resp-plazo-texto").value = `${plazo} días naturales (rango permitido: 15 a 30 días)`;
+  document.getElementById("resp-descripcion").value = "";
+  document.getElementById("resp-foto").value = "";
+  document.getElementById("resp-acepto").checked = false;
+  document.getElementById("texto-compromiso-responsiva").textContent =
+    `Yo, ${estadoActualAlumno?.alumno || "el alumno"} (Control: ${estadoActualAlumno?.control || ""}), reconozco que el material "${herramienta}" presenta daños o faltantes al momento de su devolución y me comprometo a devolverlo o reponerlo en un plazo de ${plazo} días naturales (dentro del margen de 15 a 30 días).`;
 
-  if (condNormalizada === "danado") {
-    desc = prompt("Describe el daño o faltante (mínimo 5 caracteres):") || "";
-    if (desc.trim().length < 5) {
-      alert("Describe el daño con al menos 5 caracteres.");
-      return;
+  const modal = document.getElementById("modal-responsiva");
+  modal.classList.remove("oculto");
+  modal.scrollIntoView({ behavior: "smooth" });
+}
+
+function cerrarResponsiva() {
+  document.getElementById("modal-responsiva").classList.add("oculto");
+}
+
+async function enviarDevolucionConResponsiva(ev, form) {
+  ev.preventDefault();
+  const fileInput = document.getElementById("resp-foto");
+  if (!fileInput || !fileInput.files.length) {
+    alert("Debes adjuntar la fotografía de devolución.");
+    return false;
+  }
+
+  try {
+    const fotoComprimida = await comprimirFotoJPEG(fileInput.files[0]);
+    const fd = new FormData();
+    fd.append("id", document.getElementById("resp-id").value);
+    fd.append("condicion", "danado");
+    fd.append("plazoDias", document.getElementById("resp-plazo").value);
+    fd.append("nombreResponsiva", document.getElementById("resp-nombre").value.trim());
+    fd.append("controlResponsiva", document.getElementById("resp-control").value.trim());
+    fd.append("descripcion", document.getElementById("resp-descripcion").value.trim());
+    fd.append("acepto", document.getElementById("resp-acepto").checked ? "si" : "no");
+    fd.append("foto", fotoComprimida, "evidencia.jpg");
+
+    const r = await fetch("/fotoDevolucion", { method: "POST", body: fd });
+    const msg = await r.text();
+    if (!r.ok) {
+      alert(msg);
+      return false;
     }
-  } else if (condNormalizada !== "bueno") {
-    alert("Condición inválida. Escribe 'bueno' o 'danado'.");
-    return;
+    cerrarResponsiva();
+    await actualizarEstado();
+  } catch (err) {
+    alert(err.message);
+  }
+  return false;
+}
+
+async function devolverBuenEstado(ev, form) {
+  ev.preventDefault();
+  const fileInput = form.querySelector("input[type='file']");
+  if (!fileInput || !fileInput.files.length) {
+    alert("Debes subir una foto del material al devolverlo.");
+    return false;
   }
 
-  const params = new URLSearchParams({
-    id: String(id),
-    condicion: condNormalizada,
-    descripcion: desc.trim()
-  });
-  const r = await fetch("/devolver-material", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: params.toString()
-  });
-  const msg = await r.text();
-  if (!r.ok) {
-    alert(msg);
-    return;
+  try {
+    const fotoComprimida = await comprimirFotoJPEG(fileInput.files[0]);
+    const fd = new FormData();
+    fd.append("id", form.querySelector("[name='id']").value);
+    fd.append("condicion", "bueno");
+    fd.append("descripcion", "Material devuelto en buen estado");
+    fd.append("foto", fotoComprimida, "evidencia.jpg");
+
+    const r = await fetch("/fotoDevolucion", { method: "POST", body: fd });
+    const msg = await r.text();
+    if (!r.ok) {
+      alert(msg);
+      return false;
+    }
+    await actualizarEstado();
+  } catch (err) {
+    alert(err.message);
   }
-  await actualizarEstado();
+  return false;
 }
 
 function renderMisPrestamos(prestamos) {
   const tbody = document.getElementById("mis-prestamos");
   if (!tbody) return;
-  tbody.innerHTML = "";
 
+  const archivoEnProceso = Array.from(tbody.querySelectorAll("input[type='file']"))
+    .some((inp) => inp.files && inp.files.length > 0);
+  if (archivoEnProceso) return;
+
+  tbody.innerHTML = "";
   if (!prestamos.length) {
     tbody.innerHTML = "<tr><td colspan='5'>No tienes préstamos registrados.</td></tr>";
     return;
@@ -186,15 +284,35 @@ function renderMisPrestamos(prestamos) {
 
   prestamos.forEach((p) => {
     const tr = document.createElement("tr");
-    const accion = p.estado === "ACTIVO"
-      ? `<button type="button" class="boton-pequeno verde" onclick="devolverMaterial(${p.id})">Registrar devolución</button>`
-      : p.estado;
+    let accionHtml = p.estado;
+
+    if (p.estado === "ACTIVO") {
+      accionHtml = `
+        <form onsubmit="return devolverBuenEstado(event, this)">
+          <input type="hidden" name="id" value="${p.id}">
+          <label>Foto al devolver (obligatoria)</label>
+          <input type="file" name="foto" accept="image/*" capture="environment" required>
+          <button type="submit" class="boton-pequeno verde">Devolver en buen estado</button>
+        </form>
+        <button type="button" class="boton-pequeno rojo" onclick="abrirResponsiva(${p.id}, '${p.herramienta.replace(/'/g, "\\'")}')">
+          Devolver dañado (llenar responsiva)
+        </button>
+      `;
+    } else if (p.estado === "RESPONSABILIDAD") {
+      accionHtml = `Responsiva activa (${p.plazoDias} días)`;
+    }
+
+    const linksFoto = [
+      p.fotoPrestamo && p.fotoPrestamo !== "-" ? `<a target="_blank" href="/foto?f=${encodeURIComponent(p.fotoPrestamo)}">Foto préstamo</a>` : "",
+      p.fotoDevolucion && p.fotoDevolucion !== "-" ? `<a target="_blank" href="/foto?f=${encodeURIComponent(p.fotoDevolucion)}">Foto devolución</a>` : ""
+    ].filter(Boolean).join(" | ");
+
     tr.innerHTML = `
       <td>${p.id}</td>
       <td>${p.herramienta}</td>
       <td>${p.actividad}</td>
-      <td>${p.estado}</td>
-      <td>${accion}</td>
+      <td>${p.estado}${linksFoto ? `<br>${linksFoto}` : ""}</td>
+      <td>${accionHtml}</td>
     `;
     tbody.appendChild(tr);
   });
@@ -205,6 +323,7 @@ async function actualizarEstado() {
   try {
     const r = await fetch("/estado", { cache: "no-store" });
     const d = await r.json();
+    estadoActualAlumno = d;
 
     if (d.claseSeleccionada === -1) {
       tokenQRActual = "";
@@ -252,11 +371,17 @@ async function cargarDatosAdmin() {
   const tbPrestamos = document.getElementById("admin-prestamos");
   tbPrestamos.innerHTML = "";
   (data.prestamos || []).forEach((p) => {
+    const fotos = [
+      p.fotoPrestamo && p.fotoPrestamo !== "-" ? `<a target="_blank" href="/foto?f=${encodeURIComponent(p.fotoPrestamo)}">Préstamo</a>` : "",
+      p.fotoDevolucion && p.fotoDevolucion !== "-" ? `<a target="_blank" href="/foto?f=${encodeURIComponent(p.fotoDevolucion)}">Devolución</a>` : ""
+    ].filter(Boolean).join(" / ") || "-";
+
     tbPrestamos.innerHTML += `
       <tr>
         <td>${p.id}</td><td>${p.alumno}</td><td>${p.control}</td>
         <td>${p.herramienta}</td><td>${p.clase}</td><td>${p.actividad}</td>
         <td>${p.estado}</td><td>${p.plazoDias} d</td><td>${p.descripcionDano}</td>
+        <td>${fotos}</td>
       </tr>`;
   });
 
@@ -271,7 +396,7 @@ async function cargarDatosAdmin() {
   });
 
   document.getElementById("admin-responsabilidades").textContent =
-    "RESPONSABILIDADES:\n" + (data.responsabilidades || "Sin registros");
+    "RESPONSIVAS:\n" + (data.responsabilidades || "Sin registros");
   document.getElementById("admin-historial").textContent =
     "HISTORIAL:\n" + (data.historial || "Sin registros");
 }
@@ -335,5 +460,5 @@ document.addEventListener("DOMContentLoaded", () => {
   sincronizarReloj();
   cargarClases();
   actualizarEstado();
-  setInterval(actualizarEstado, 600);
+  setInterval(actualizarEstado, 1200);
 });
