@@ -11,7 +11,7 @@ body {
 }
 
 .contenedor {
-  max-width: 1040px;
+  max-width: 1080px;
   margin: auto;
   padding: 16px;
 }
@@ -53,13 +53,26 @@ label {
   margin-top: 10px;
 }
 
-select, input, textarea {
+select, input[type="text"], input[type="password"], input[type="file"], textarea {
   width: 100%;
-  padding: 11px;
+  padding: 10px;
   border: 1px solid #bbb;
   border-radius: 9px;
-  font-size: 15px;
+  font-size: 14px;
   margin-top: 5px;
+}
+
+.checkbox-inline {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: normal;
+  margin-top: 8px;
+}
+
+.checkbox-inline input {
+  width: auto;
+  margin-top: 3px;
 }
 
 button {
@@ -82,9 +95,9 @@ button:hover {
 
 .boton-pequeno {
   width: auto;
-  padding: 9px 14px;
-  font-size: 14px;
-  margin-top: 0;
+  padding: 8px 12px;
+  font-size: 13px;
+  margin-top: 4px;
 }
 
 .verde { background: #198754; }
@@ -156,14 +169,15 @@ button:hover {
 table {
   width: 100%;
   border-collapse: collapse;
-  min-width: 650px;
+  min-width: 680px;
 }
 
 th, td {
   padding: 9px;
   border-bottom: 1px solid #ddd;
   text-align: left;
-  font-size: 14px;
+  font-size: 13px;
+  vertical-align: top;
 }
 
 th {
